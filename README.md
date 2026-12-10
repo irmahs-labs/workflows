@@ -34,6 +34,7 @@ jobs:
 | `test` | `npm test` | |
 | `build` | `npm run build` | |
 | `smoke` | `""` | smoke test of the built app, run in the Build job after the build |
+| `browser-files` | `""` | folder of built files sent to browsers (`dist`, `.next/static`), checked after the build for Google Fonts and secrets |
 | `compose-check` | `docker compose config --quiet` | runs before the Docker build |
 | `docker-image` | `app` | tag for `docker build` |
 
@@ -45,6 +46,13 @@ Set a command to `""` to skip its job. To start the built app and check it answe
         node .next/standalone/server.js &
         for _ in $(seq 30); do curl -s localhost:3000 >/dev/null && break; sleep 0.5; done
         test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/)" = 200
+```
+
+`browser-files` is the compliance checks' safety net (irmahs-labs/template's CLAUDE.md): the Build job fails if a built file loads a font from `fonts.googleapis.com` or `fonts.gstatic.com`, or holds a private key, a database address with a password, or an API key or token (OpenRouter, Anthropic, OpenAI, GitHub, AWS, Google, Slack). Point it at the files the browser downloads only, not the server's bundle, which may hold its own settings:
+
+```yaml
+    with:
+      browser-files: dist
 ```
 
 Every repo uses `@main`, so a change here reaches all of them on their next run. Check it on one repo's pull request (point its `uses:` at your branch) before merging it here.

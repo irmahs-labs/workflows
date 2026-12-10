@@ -10,8 +10,9 @@
 #
 # and adds its own jobs for anything else (a database, browser tests), plus
 # the final `checks` job the branch rules require. A smoke test of the built
-# app goes in `smoke`, so it runs in the Build job right after the build. Set a
-# command to "" to skip that job. Every job installs with `npm ci`.
+# app goes in `smoke`, so it runs in the Build job right after the build, and
+# `browser-files` names the built folder to check for Google Fonts and
+# secrets. Set a command to "" to skip that job. Every job installs with `npm ci`.
 name: App CI
 
 on:
@@ -39,6 +40,10 @@ on:
         default: npm run build
       smoke:
         description: Smoke test of the built app, run in the Build job after the build; "" skips it
+        type: string
+        default: ""
+      browser-files:
+        description: Folder of built files sent to browsers (dist, .next/static), checked for Google Fonts and secrets after the build; "" skips it
         type: string
         default: ""
       compose-check:
@@ -105,6 +110,26 @@ jobs:
       - name: Smoke test
         if: inputs.smoke != ''
         run: ${{ inputs.smoke }}
+      # The compliance checks (irmahs-labs/template's CLAUDE.md): what the
+      # browser downloads loads no font from Google and carries no secret.
+      - name: Browser files check
+        if: inputs.browser-files != ''
+        env:
+          FILES: ${{ inputs.browser-files }}
+        run: |
+          test -d "$FILES" || { echo "::error::$FILES is not a folder"; exit 1; }
+          failed=0
+          check() {
+            if grep -rIlE -e "$2" -- "$FILES"; then
+              echo "::error::$1 in the files above"
+              failed=1
+            fi
+          }
+          check "Google Fonts" 'fonts\.(googleapis|gstatic)\.com'
+          check "A private key" '-----BEGIN [A-Z ]*PRIVATE KEY'
+          check "A database address with a password" '(postgres|postgresql|mysql|mongodb(\+srv)?|redis)://[^/:@[:space:]"]+:[^@[:space:]"]+@'
+          check "An API key or token" '(sk-or-v1-|sk-ant-|sk-proj-)[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abposr]-[A-Za-z0-9-]{10,}'
+          exit "$failed"
 
   docker:
     name: Docker build

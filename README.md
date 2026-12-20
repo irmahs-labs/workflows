@@ -86,6 +86,53 @@ jobs:
 
 Code scanning is free on public repos only: a private repo on the free plan leaves this file out.
 
+## Claude Code hooks
+
+`hooks/` holds the Claude Code hooks the apps share, so no app keeps its own copy:
+
+| Hook | Runs | What it does |
+|---|---|---|
+| `session-start.sh` | when a session starts | downloads the other shared hooks; in cloud sessions, also runs `npm ci --ignore-scripts` |
+| `ultracite.sh` | after Claude writes or edits a file | Ultracite on that file, then the typecheck; what it can't fix goes back to Claude |
+
+An app has no scripts of its own, only this `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$HOME/.cache/irmahs-labs-hooks\"; mkdir -p \"$d\"; t=$(mktemp \"$d/.start.XXXXXX\"); curl -fsSL --max-time 15 \"https://raw.githubusercontent.com/irmahs-labs/workflows/${IRMAHS_HOOKS_REF:-main}/hooks/session-start.sh\" -o \"$t\" && mv -f \"$t\" \"$d/session-start.sh\" || rm -f \"$t\"; bash \"$d/session-start.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "h=\"$HOME/.cache/irmahs-labs-hooks/ultracite.sh\"; [ -f \"$h\" ] || { echo \"The shared Ultracite hook was never downloaded (irmahs-labs/workflows, hooks/), so this edit was not checked. Run npm run check and npm run typecheck yourself.\" >&2; exit 2; }; bash \"$h\"",
+            "timeout": 120,
+            "statusMessage": "Ultracite: oxlint, anti-slop, oxfmt, typecheck"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Each session downloads them from `main` into `~/.cache/irmahs-labs-hooks`, so a change here reaches every app at its next session. If the download fails, the last copy is used; if there never was one, Claude is told its edit was not checked.
+
+To try a change before merging it, start Claude Code in an app with `IRMAHS_HOOKS_REF=<your branch>` set. The cache is shared by every app on the machine, so start a session without it afterwards to go back to `main`.
+
+An app that needs something else (`tournament-leaderboard`, with its Java backend) keeps its own hooks.
+
 ## Dependabot
 
 Each repo has a `.github/dependabot.yml` (the template's is the model): npm packages and GitHub Actions, checked once a month. Minor and patch updates come grouped in one pull request per ecosystem; a major version comes on its own, since it can break things. Docker images are left out on purpose: their tags are major versions (`node:24-alpine`, `postgres:17-alpine`), which pick up fixes on every rebuild, and a major image upgrade (above all Postgres) is a deliberate change. For the same reason `@types/node` never moves a major on its own: it follows the Node version in the Dockerfile and `node-version`.

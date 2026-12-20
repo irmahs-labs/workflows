@@ -35,6 +35,7 @@ Irma's notes on every irmahs.dev app are in her Obsidian notes, the repo irmahs/
 
 ```sh
 actionlint   # https://github.com/rhysd/actionlint; the checks job runs it on every pull request
+shellcheck hooks/*.sh
 ```
 
 ## What this is
@@ -43,3 +44,4 @@ The CI workflows every irmahs-labs repo calls: `.github/workflows/app-ci.yml` (L
 
 - Every repo calls it at `@main`, so a merge here changes every repo's next CI run at once. Before merging a change, point one repo's `uses:` at the branch in a draft pull request there and see it pass.
 - Adding an input with a default is safe. Renaming or removing an input, or renaming a job, breaks or renames the checks in every repo that uses it: update their `ci.yml` in the same round.
+- `hooks/` holds the Claude Code hooks the apps run, downloaded from `main` at the start of each session: a merge here runs on Irma's Mac and in every cloud session from then on. Try a change first with `IRMAHS_HOOKS_REF` (see `README.md`), and never rename or remove a hook an app's `.claude/settings.json` names.

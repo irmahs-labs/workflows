@@ -1,5 +1,5 @@
-# This repo's own check: every workflow here is valid, before any app's CI
-# depends on it. Named "checks", like every irmahs-labs repo, so the same
+# This repo's own check: every workflow and shared hook here is valid, before
+# any app depends on it. Named "checks", like every irmahs-labs repo, so the same
 # branch rules (irmahs-labs/template's ruleset.json) protect it.
 name: CI
 
@@ -19,3 +19,5 @@ jobs:
         run: |
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
+      - name: shellcheck
+        run: shellcheck hooks/*.sh
